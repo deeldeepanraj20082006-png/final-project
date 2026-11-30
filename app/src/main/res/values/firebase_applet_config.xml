@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-agrochit-de3728e4-d004-4888-ba10-047c08a8c0b8</string>
+    <string name="recaptcha_site_key" translatable="false">6LdyYzYuAAAAAEfVFZDf5hkYWV9MsgzViQvXwxbo</string>
+</resources>

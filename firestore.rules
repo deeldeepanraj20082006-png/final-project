@@ -1,0 +1,321 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidFarmerProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 60 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 20)) &&
+             data.farmName is string && data.farmName.size() >= 1 && data.farmName.size() <= 80 &&
+             data.regionName is string && data.regionName.size() >= 1 && data.regionName.size() <= 80 &&
+             data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+             data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+             data.landAreaAcres is number && data.landAreaAcres >= 0.1 && data.landAreaAcres <= 10000.0 &&
+             data.soilType is string && data.soilType.size() >= 1 && data.soilType.size() <= 40 &&
+             data.primaryCrop is string && data.primaryCrop.size() >= 1 && data.primaryCrop.size() <= 50 &&
+             data.growthStage is string && data.growthStage.size() >= 1 && data.growthStage.size() <= 30 &&
+             data.preferredLanguage is string && data.preferredLanguage.size() >= 2 && data.preferredLanguage.size() <= 10 &&
+             (!('gatewayUrl' in data) || (data.gatewayUrl is string && data.gatewayUrl.size() <= 200)) &&
+             (!('loraNodeId' in data) || (data.loraNodeId is string && data.loraNodeId.size() <= 64)) &&
+             data.autoIrrigationEnabled is bool &&
+             data.soilMoistureThresholdPct is number && data.soilMoistureThresholdPct >= 5.0 && data.soilMoistureThresholdPct <= 95.0 &&
+             data.lowBatteryAlertPct is number && data.lowBatteryAlertPct >= 5.0 && data.lowBatteryAlertPct <= 50.0 &&
+             data.alertsMoisture is bool &&
+             data.alertsWeather is bool &&
+             data.alertsFertilizer is bool &&
+             data.alertsSolar is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidIoTDevice(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.deviceType in ['WATER_PUMP', 'IRRIGATION_VALVE', 'SPRINKLER_MOTOR', 'FERTIGATION_RELAY', 'AUX_RELAY'] &&
+             data.loraNodeId is string && data.loraNodeId.size() >= 1 && data.loraNodeId.size() <= 64 &&
+             data.operatingMode in ['MANUAL', 'AUTOMATIC'] &&
+             data.desiredStateOn is bool &&
+             data.reportedStateOn is bool &&
+             data.connectionStatus in ['ONLINE', 'OFFLINE', 'DEMO'] &&
+             data.powerWatts is number && data.powerWatts >= 0.0 && data.powerWatts <= 50000.0 &&
+             (!('lastCommandNote' in data) || (data.lastCommandNote is string && data.lastCommandNote.size() <= 160)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidIrrigationLog(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 60 &&
+             data.zoneName is string && data.zoneName.size() >= 1 && data.zoneName.size() <= 60 &&
+             data.triggerSource in ['AUTOMATIC', 'MANUAL_OVERRIDE', 'SCHEDULED'] &&
+             data.actionTaken in ['STARTED', 'STOPPED', 'SKIPPED_RAIN', 'SKIPPED_MOISTURE'] &&
+             data.durationMinutes is int && data.durationMinutes >= 0 && data.durationMinutes <= 1440 &&
+             data.waterLiters is number && data.waterLiters >= 0.0 && data.waterLiters <= 1000000.0 &&
+             data.soilMoistureBeforePct is number && data.soilMoistureBeforePct >= 0.0 && data.soilMoistureBeforePct <= 100.0 &&
+             data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 200 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSensorSnapshot(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.sourceType in ['LIVE_GATEWAY', 'DEMO_SAMPLE', 'OPEN_METEO_WEATHER'] &&
+             data.temperatureC is number && data.temperatureC >= -30.0 && data.temperatureC <= 70.0 &&
+             data.humidityPct is number && data.humidityPct >= 0.0 && data.humidityPct <= 100.0 &&
+             data.soilMoisturePct is number && data.soilMoisturePct >= 0.0 && data.soilMoisturePct <= 100.0 &&
+             data.soilTempC is number && data.soilTempC >= -20.0 && data.soilTempC <= 70.0 &&
+             data.rainfallMm is number && data.rainfallMm >= 0.0 && data.rainfallMm <= 1000.0 &&
+             data.pressureHpa is number && data.pressureHpa >= 800.0 && data.pressureHpa <= 1150.0 &&
+             data.waterLevelPct is number && data.waterLevelPct >= 0.0 && data.waterLevelPct <= 100.0 &&
+             data.waterFlowLpm is number && data.waterFlowLpm >= 0.0 && data.waterFlowLpm <= 5000.0 &&
+             data.lightLux is number && data.lightLux >= 0.0 && data.lightLux <= 200000.0 &&
+             data.solarVoltageV is number && data.solarVoltageV >= 0.0 && data.solarVoltageV <= 100.0 &&
+             data.solarCurrentA is number && data.solarCurrentA >= 0.0 && data.solarCurrentA <= 100.0 &&
+             data.batteryVoltageV is number && data.batteryVoltageV >= 0.0 && data.batteryVoltageV <= 100.0 &&
+             data.rssiDbm is int && data.rssiDbm >= -150 && data.rssiDbm <= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFarmAlert(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.category in ['SOIL_MOISTURE', 'WATER_LEVEL', 'WEATHER', 'FERTILIZER', 'CROP_STAGE', 'SOLAR_BATTERY', 'IRRIGATION'] &&
+             data.severity in ['INFO', 'WARNING', 'CRITICAL'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 400 &&
+             data.acknowledged is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCropPlan(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 60 &&
+             data.season in ['CURRENT', 'UPCOMING', 'FUTURE'] &&
+             data.landAreaAcres is number && data.landAreaAcres >= 0.1 && data.landAreaAcres <= 10000.0 &&
+             data.expectedYieldPerAcreKg is number && data.expectedYieldPerAcreKg >= 0.0 && data.expectedYieldPerAcreKg <= 200000.0 &&
+             data.estimatedTotalProfitInr is number && data.estimatedTotalProfitInr >= -10000000.0 && data.estimatedTotalProfitInr <= 100000000.0 &&
+             data.confidenceScore is number && data.confidenceScore >= 0.0 && data.confidenceScore <= 1.0 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'farmerName', 'farmName', 'regionName', 'latitude', 'longitude',
+                         'landAreaAcres', 'soilType', 'primaryCrop', 'growthStage', 'preferredLanguage',
+                         'autoIrrigationEnabled', 'soilMoistureThresholdPct', 'lowBatteryAlertPct',
+                         'alertsMoisture', 'alertsWeather', 'alertsFertilizer', 'alertsSolar',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'farmerName', 'email', 'phoneNumber', 'farmName', 'regionName',
+                         'latitude', 'longitude', 'landAreaAcres', 'soilType', 'primaryCrop',
+                         'growthStage', 'preferredLanguage', 'gatewayUrl', 'loraNodeId',
+                         'autoIrrigationEnabled', 'soilMoistureThresholdPct', 'lowBatteryAlertPct',
+                         'alertsMoisture', 'alertsWeather', 'alertsFertilizer', 'alertsSolar',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidFarmerProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidFarmerProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'farmerName', 'email', 'phoneNumber', 'farmName', 'regionName',
+                         'latitude', 'longitude', 'landAreaAcres', 'soilType', 'primaryCrop',
+                         'growthStage', 'preferredLanguage', 'gatewayUrl', 'loraNodeId',
+                         'autoIrrigationEnabled', 'soilMoistureThresholdPct', 'lowBatteryAlertPct',
+                         'alertsMoisture', 'alertsWeather', 'alertsFertilizer', 'alertsSolar',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Subcollection: IoT Devices
+      match /devices/{deviceId} {
+        allow get: if isOwner(userId) && isValidId(deviceId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(deviceId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'deviceType', 'loraNodeId', 'operatingMode',
+                           'desiredStateOn', 'reportedStateOn', 'connectionStatus', 'powerWatts',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'deviceType', 'loraNodeId', 'operatingMode',
+                           'desiredStateOn', 'reportedStateOn', 'connectionStatus', 'powerWatts',
+                           'lastCommandNote', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidIoTDevice(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(deviceId) &&
+                         isValidIoTDevice(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'operatingMode', 'desiredStateOn', 'reportedStateOn',
+                           'connectionStatus', 'powerWatts', 'lastCommandNote', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(deviceId);
+      }
+
+      // Subcollection: Irrigation Logs
+      match /irrigation_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'cropName', 'zoneName', 'triggerSource', 'actionTaken',
+                           'durationMinutes', 'waterLiters', 'soilMoistureBeforePct', 'reason',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'cropName', 'zoneName', 'triggerSource', 'actionTaken',
+                           'durationMinutes', 'waterLiters', 'soilMoistureBeforePct', 'reason',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidIrrigationLog(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         isValidIrrigationLog(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'durationMinutes', 'waterLiters', 'actionTaken', 'reason', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      // Subcollection: Sensor Snapshots
+      match /sensor_snapshots/{snapshotId} {
+        allow get: if isOwner(userId) && isValidId(snapshotId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(snapshotId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'sourceType', 'temperatureC', 'humidityPct', 'soilMoisturePct',
+                           'soilTempC', 'rainfallMm', 'pressureHpa', 'waterLevelPct', 'waterFlowLpm',
+                           'lightLux', 'solarVoltageV', 'solarCurrentA', 'batteryVoltageV', 'rssiDbm',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'sourceType', 'temperatureC', 'humidityPct', 'soilMoisturePct',
+                           'soilTempC', 'rainfallMm', 'pressureHpa', 'waterLevelPct', 'waterFlowLpm',
+                           'lightLux', 'solarVoltageV', 'solarCurrentA', 'batteryVoltageV', 'rssiDbm',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSensorSnapshot(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(snapshotId);
+      }
+
+      // Subcollection: Farm Alerts
+      match /alerts/{alertId} {
+        allow get: if isOwner(userId) && isValidId(alertId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(alertId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'category', 'severity', 'title', 'message',
+                           'acknowledged', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'category', 'severity', 'title', 'message',
+                           'acknowledged', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidFarmAlert(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(alertId) &&
+                         isValidFarmAlert(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'acknowledged', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(alertId);
+      }
+
+      // Subcollection: Crop Plans
+      match /crop_plans/{planId} {
+        allow get: if isOwner(userId) && isValidId(planId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(planId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'cropName', 'season', 'landAreaAcres',
+                           'expectedYieldPerAcreKg', 'estimatedTotalProfitInr', 'confidenceScore',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'cropName', 'season', 'landAreaAcres',
+                           'expectedYieldPerAcreKg', 'estimatedTotalProfitInr', 'confidenceScore',
+                           'notes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCropPlan(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(planId) &&
+                         isValidCropPlan(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'landAreaAcres', 'expectedYieldPerAcreKg', 'estimatedTotalProfitInr', 'notes', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(planId);
+      }
+    }
+  }
+}

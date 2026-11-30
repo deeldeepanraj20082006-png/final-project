@@ -1,0 +1,248 @@
+{
+  "entities": {
+    "FarmerProfile": {
+      "title": "FarmerProfile",
+      "description": "Authenticated farmer account, farm location, land profile, LoRa gateway configuration, and alert preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the farmer" },
+        "farmerName": { "type": "string", "description": "Display name of the farmer" },
+        "email": { "type": "string", "description": "Optional contact email" },
+        "phoneNumber": { "type": "string", "description": "Optional mobile number" },
+        "farmName": { "type": "string", "description": "Farm or land parcel name" },
+        "regionName": { "type": "string", "description": "Agricultural district/region name" },
+        "latitude": { "type": "number", "description": "Farm latitude for weather forecasts" },
+        "longitude": { "type": "number", "description": "Farm longitude for weather forecasts" },
+        "landAreaAcres": { "type": "number", "description": "Cultivable land area in acres" },
+        "soilType": { "type": "string", "description": "Dominant soil type" },
+        "primaryCrop": { "type": "string", "description": "Currently cultivated primary crop" },
+        "growthStage": { "type": "string", "description": "Current crop growth stage" },
+        "preferredLanguage": { "type": "string", "description": "ISO code for selected regional language" },
+        "gatewayUrl": { "type": "string", "description": "Optional HTTP endpoint of internet-connected LoRa gateway" },
+        "loraNodeId": { "type": "string", "description": "Configured ESP32 LoRa field node identifier" },
+        "autoIrrigationEnabled": { "type": "boolean", "description": "Whether smart automatic irrigation is enabled" },
+        "soilMoistureThresholdPct": { "type": "number", "description": "Target minimum soil moisture percentage" },
+        "lowBatteryAlertPct": { "type": "number", "description": "Low battery alert threshold percentage" },
+        "alertsMoisture": { "type": "boolean", "description": "Enable soil moisture and water level alerts" },
+        "alertsWeather": { "type": "boolean", "description": "Enable rainfall and temperature alerts" },
+        "alertsFertilizer": { "type": "boolean", "description": "Enable fertilizer and crop stage reminders" },
+        "alertsSolar": { "type": "boolean", "description": "Enable solar and battery alerts" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server last-updated timestamp" }
+      },
+      "required": [
+        "userId",
+        "farmerName",
+        "farmName",
+        "regionName",
+        "latitude",
+        "longitude",
+        "landAreaAcres",
+        "soilType",
+        "primaryCrop",
+        "growthStage",
+        "preferredLanguage",
+        "autoIrrigationEnabled",
+        "soilMoistureThresholdPct",
+        "lowBatteryAlertPct",
+        "alertsMoisture",
+        "alertsWeather",
+        "alertsFertilizer",
+        "alertsSolar",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IoTDevice": {
+      "title": "IoTDevice",
+      "description": "ESP32 and LoRa-controlled agricultural relay, pump, motor, or valve.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "deviceType": {
+          "type": "string",
+          "enum": ["WATER_PUMP", "IRRIGATION_VALVE", "SPRINKLER_MOTOR", "FERTIGATION_RELAY", "AUX_RELAY"]
+        },
+        "loraNodeId": { "type": "string" },
+        "operatingMode": { "type": "string", "enum": ["MANUAL", "AUTOMATIC"] },
+        "desiredStateOn": { "type": "boolean" },
+        "reportedStateOn": { "type": "boolean" },
+        "connectionStatus": { "type": "string", "enum": ["ONLINE", "OFFLINE", "DEMO"] },
+        "powerWatts": { "type": "number" },
+        "lastCommandNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "name",
+        "deviceType",
+        "loraNodeId",
+        "operatingMode",
+        "desiredStateOn",
+        "reportedStateOn",
+        "connectionStatus",
+        "powerWatts",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IrrigationLog": {
+      "title": "IrrigationLog",
+      "description": "Recorded smart irrigation action and water consumption entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "cropName": { "type": "string" },
+        "zoneName": { "type": "string" },
+        "triggerSource": { "type": "string", "enum": ["AUTOMATIC", "MANUAL_OVERRIDE", "SCHEDULED"] },
+        "actionTaken": { "type": "string", "enum": ["STARTED", "STOPPED", "SKIPPED_RAIN", "SKIPPED_MOISTURE"] },
+        "durationMinutes": { "type": "integer" },
+        "waterLiters": { "type": "number" },
+        "soilMoistureBeforePct": { "type": "number" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "cropName",
+        "zoneName",
+        "triggerSource",
+        "actionTaken",
+        "durationMinutes",
+        "waterLiters",
+        "soilMoistureBeforePct",
+        "reason",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SensorSnapshot": {
+      "title": "SensorSnapshot",
+      "description": "Persisted field telemetry snapshot from LoRa gateway or demo/weather sync.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["LIVE_GATEWAY", "DEMO_SAMPLE", "OPEN_METEO_WEATHER"] },
+        "temperatureC": { "type": "number" },
+        "humidityPct": { "type": "number" },
+        "soilMoisturePct": { "type": "number" },
+        "soilTempC": { "type": "number" },
+        "rainfallMm": { "type": "number" },
+        "pressureHpa": { "type": "number" },
+        "waterLevelPct": { "type": "number" },
+        "waterFlowLpm": { "type": "number" },
+        "lightLux": { "type": "number" },
+        "solarVoltageV": { "type": "number" },
+        "solarCurrentA": { "type": "number" },
+        "batteryVoltageV": { "type": "number" },
+        "rssiDbm": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "sourceType",
+        "temperatureC",
+        "humidityPct",
+        "soilMoisturePct",
+        "soilTempC",
+        "rainfallMm",
+        "pressureHpa",
+        "waterLevelPct",
+        "waterFlowLpm",
+        "lightLux",
+        "solarVoltageV",
+        "solarCurrentA",
+        "batteryVoltageV",
+        "rssiDbm",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FarmAlert": {
+      "title": "FarmAlert",
+      "description": "Agricultural reminder or sensor alert for the farmer.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": {
+          "type": "string",
+          "enum": ["SOIL_MOISTURE", "WATER_LEVEL", "WEATHER", "FERTILIZER", "CROP_STAGE", "SOLAR_BATTERY", "IRRIGATION"]
+        },
+        "severity": { "type": "string", "enum": ["INFO", "WARNING", "CRITICAL"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "acknowledged": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "category",
+        "severity",
+        "title",
+        "message",
+        "acknowledged",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CropPlan": {
+      "title": "CropPlan",
+      "description": "Saved AI crop recommendation and yield/profit estimation plan.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "cropName": { "type": "string" },
+        "season": { "type": "string", "enum": ["CURRENT", "UPCOMING", "FUTURE"] },
+        "landAreaAcres": { "type": "number" },
+        "expectedYieldPerAcreKg": { "type": "number" },
+        "estimatedTotalProfitInr": { "type": "number" },
+        "confidenceScore": { "type": "number" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "cropName",
+        "season",
+        "landAreaAcres",
+        "expectedYieldPerAcreKg",
+        "estimatedTotalProfitInr",
+        "confidenceScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/FarmerProfile" },
+      "description": "Per-farmer profile, land configuration, LoRa gateway URL, and alert settings."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/IoTDevice" },
+      "description": "Controlled ESP32/LoRa agricultural pumps, valves, motors, and relays."
+    },
+    "/users/{userId}/irrigation_logs/{logId}": {
+      "schema": { "$ref": "#/entities/IrrigationLog" },
+      "description": "Smart irrigation decision and water consumption history."
+    },
+    "/users/{userId}/sensor_snapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/SensorSnapshot" },
+      "description": "Historical and gateway-synced sensor snapshots."
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/FarmAlert" },
+      "description": "Farm alerts, fertilizer schedules, and agricultural activity reminders."
+    },
+    "/users/{userId}/crop_plans/{planId}": {
+      "schema": { "$ref": "#/entities/CropPlan" },
+      "description": "Saved AI crop predictions and yield/profit estimations."
+    }
+  }
+}

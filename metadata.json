@@ -1,0 +1,6 @@
+{
+  "name": "Agro Chitties",
+  "description": "AI-powered smart agriculture Android app with live IoT sensor monitoring, ESP32/LoRa hardware control, multilingual voice assistant, AI crop prediction, yield & profit estimation, smart irrigation, and solar power monitoring.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
